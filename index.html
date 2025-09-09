@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SNOW 커피내기 🎲 v2.2</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root { --ink:#111; --muted:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --brand:#111; --accent:#0ea5e9; }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--ink);margin:0}
+    .wrap{max-width:980px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+    header{position:sticky;top:0;background:linear-gradient(#f6f7f9,rgba(246,247,249,.8));backdrop-filter:saturate(1.2) blur(6px);z-index:10;border-bottom:1px solid var(--line)}
+    header .inner{max-width:980px;margin:0 auto;padding:12px 16px}
+    h1{font-size:1.35rem;margin:0}
+    .sub{color:var(--muted);font-size:.9rem}
+    .grid{display:grid;gap:12px}
+    @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    .ch{padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600}
+    .cc{padding:12px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:#fff}
+    .pill .x{cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:0 6px}
+    input[type=text]{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;flex:1}
+    button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;font-size:16px}
+    button.primary{background:var(--brand);color:#fff;border-color:#000}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .switch{display:flex;align-items:center;gap:6px}
+    .divider{height:1px;background:var(--line);margin:10px 0}
+    .center{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+    .result{display:grid;gap:8px}
+    .big{font-size:2rem;font-weight:800;text-align:center;margin:4px 0}
+    .history{display:grid;gap:8px}
+    .item{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;display:flex;justify-content:space-between;gap:8px}
+    /* === Roulette === */
+    .roulette{position:relative;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+    .slot{height:56px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px}
+    .reel{position:relative;height:56px;overflow:hidden;border-bottom:1px dashed var(--line)}
+    .reel .list{position:absolute;left:0;top:0;width:100%}
+    .needle{position:absolute;left:0;right:0;top:0;height:56px;border-top:2px solid var(--accent);pointer-events:none}
+    .tag{font-size:.8rem;color:#555;margin-bottom:6px}
+    .hpad{padding:8px}
+    @media (max-width:400px){
+      .slot{height:52px;font-size:17px}
+      .reel{height:52px}
+      .big{font-size:1.6rem}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <h1>SNOW 커피내기 🎲</h1>
+      <div class="sub">v2.2 패치: 룰렛 표시 = 당첨값 100% 일치(하드 싱크)</div>
+    </div>
+  </header>
+
+  <main class="wrap" role="main">
+    <section class="grid">
+      <div class="card">
+        <div class="ch">사람</div>
+        <div class="cc">
+          <div class="row" id="peoplePills"></div>
+          <div class="row">
+            <input type="text" id="personInput" placeholder="이름 입력 (예: 찬이)" autocomplete="off">
+            <button id="addPerson">추가</button>
+            <button id="clearPeople">전체 삭제</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch">커피숍</div>
+        <div class="cc">
+          <div class="row" id="shopPills"></div>
+          <div class="row">
+            <input type="text" id="shopInput" placeholder="가게 입력 (예: 스타벅스)" autocomplete="off">
+            <button id="addShop">추가</button>
+            <button id="clearShops">전체 삭제</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="ch">게임</div>
+      <div class="cc">
+        <div class="controls">
+          <label class="switch"><input type="checkbox" id="noRepeat"> 같은 날 중복 당첨 금지</label>
+          <label class="switch"><input type="checkbox" id="fair" checked> 공정 모드(crypto)</label>
+          <label class="switch"><input type="checkbox" id="autoShop" checked> 사람 뽑으면 자동으로 커피숍 뽑기</label>
+          <label class="switch"><input type="checkbox" id="sound" checked> 효과음</label>
+        </div>
+
+        <div class="grid" style="margin-top:10px">
+          <div class="roulette">
+            <div class="hpad"><div class="tag">사람 룰렛</div></div>
+            <div class="reel" id="reelPerson"><div class="list"></div></div>
+            <div class="needle"></div>
+            <div class="hpad center">
+              <button id="drawPerson" class="primary">사람 룰렛 돌리기</button>
+            </div>
+          </div>
+          <div class="roulette">
+            <div class="hpad"><div class="tag">커피숍 룰렛</div></div>
+            <div class="reel" id="reelShop"><div class="list"></div></div>
+            <div class="needle"></div>
+            <div class="hpad center">
+              <button id="drawShop">커피숍 룰렛 돌리기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="result">
+          <div class="big" id="personResult">—</div>
+          <div class="big" id="shopResult">—</div>
+          <div class="center">
+            <button id="saveRound">라운드 확정 & 기록</button>
+            <button id="resetRound">라운드 초기화</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="ch">히스토리</div>
+      <div class="cc">
+        <div class="history" id="history"></div>
+        <div class="center" style="margin-top:8px">
+          <button id="exportCSV">CSV로 내보내기</button>
+          <button id="clearHistory">히스토리 초기화</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $=s=>document.querySelector(s); const $$=s=>Array.from(document.querySelectorAll(s));
+    const peoplePills = $('#peoplePills'); const shopPills = $('#shopPills');
+    const personInput=$('#personInput'), addPerson=$('#addPerson'), clearPeople=$('#clearPeople');
+    const shopInput=$('#shopInput'), addShop=$('#addShop'), clearShops=$('#clearShops');
+    const personResult=$('#personResult'), shopResult=$('#shopResult');
+    const drawPersonBtn=$('#drawPerson'), drawShopBtn=$('#drawShop');
+    const saveRoundBtn=$('#saveRound'), resetRoundBtn=$('#resetRound');
+    const historyEl=$('#history'), exportCSV=$('#exportCSV'), clearHistory=$('#clearHistory');
+    const fair=$('#fair'), noRepeat=$('#noRepeat'), autoShop=$('#autoShop'), soundOn=$('#sound');
+    const reelPerson = $('#reelPerson .list'), reelShop = $('#reelShop .list');
+
+    let people = ['찬이','진성','영연','이슬','준우','현우'];
+    let shops  = ['스타벅스','그린카페','카페5','나가기'];
+    let round = { person:null, shop:null };
+    let history = [];
+    let spinningPerson=false, spinningShop=false;
+
+    function renderPills(){
+      peoplePills.innerHTML='';
+      people.forEach((name,i)=>{
+        const el=document.createElement('span'); el.className='pill';
+        el.innerHTML=`<span>${name}</span><span class='x'>×</span>`;
+        el.querySelector('.x').onclick=()=>{ people.splice(i,1); renderPills(); renderReel(reelPerson, people); };
+        peoplePills.appendChild(el);
+      });
+      shopPills.innerHTML='';
+      shops.forEach((name,i)=>{
+        const el=document.createElement('span'); el.className='pill';
+        el.innerHTML=`<span>${name}</span><span class='x'>×</span>`;
+        el.querySelector('.x').onclick=()=>{ shops.splice(i,1); renderPills(); renderReel(reelShop, shops); };
+        shopPills.appendChild(el);
+      });
+    }
+
+    function renderReel(el, list){
+      const items = [...list];
+      if(items.length===0){ el.innerHTML=''; return; }
+      const rows = [];
+      const repeat = Math.max(40, items.length * 6);
+      for(let i=0;i<repeat;i++){ rows.push(`<div class='slot'>${items[i % items.length]}</div>`); }
+      el.innerHTML = rows.join('');
+      el.style.transform = 'translateY(0px)';
+    }
+
+    // 🔒 하드 싱크: 당첨 후 룰렛 텍스트도 winner로 재빌드
+    function setWinnerVisual(el, winner){
+      const rows = [`<div class='slot'>${winner}</div>`,`<div class='slot'>${winner}</div>`,`<div class='slot'>${winner}</div>`];
+      el.innerHTML = rows.join('');
+      el.style.transform = 'translateY(0px)';
+    }
+
+    function randIndex(n){
+      if(fair.checked && window.crypto?.getRandomValues){
+        const arr=new Uint32Array(1); let x;
+        do{ window.crypto.getRandomValues(arr); x=arr[0]; } while(x===0xFFFFFFFF);
+        return x % n;
+      }
+      return Math.floor(Math.random()*n);
+    }
+
+    // Audio
+    let ac; function audioCtx(){ if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)(); return ac; }
+    function tick(){ if(!soundOn.checked) return; const ctx=audioCtx(), o=ctx.createOscillator(), g=ctx.createGain(); o.type='square'; o.frequency.value=1200; g.gain.value=0.03; o.connect(g).connect(ctx.destination); o.start(); setTimeout(()=>o.stop(),40); }
+    function ding(){ if(!soundOn.checked) return; const ctx=audioCtx(), o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.5); o.connect(g).connect(ctx.destination); o.start(); setTimeout(()=>o.stop(),600); }
+    function confettiBurst(x=window.innerWidth/2, y=140){
+      const c=document.createElement('canvas'); c.width=window.innerWidth; c.height=300; c.style.position='fixed'; c.style.left='0'; c.style.top='0'; c.style.pointerEvents='none'; c.style.zIndex='999'; document.body.appendChild(c);
+      const ctx=c.getContext('2d'); const parts = Array.from({length:80}).map(()=>({x,y,vx:(Math.random()-0.5)*6,vy:(Math.random()*-6-4),s:Math.random()*4+2,a:1,h:Math.floor(Math.random()*360)}));
+      let t=0; (function step(){ t++; ctx.clearRect(0,0,c.width,c.height); parts.forEach(p=>{ p.vy+=0.2; p.x+=p.vx; p.y+=p.vy; p.a-=0.012; ctx.fillStyle=`hsla(${p.h},90%,60%,${Math.max(0,p.a)})`; ctx.fillRect(p.x,p.y,p.s,p.s*0.6); }); if(t<120) requestAnimationFrame(step); else document.body.removeChild(c); })();
+    }
+
+    function spin(el, list){
+      return new Promise(resolve=>{
+        const reel = el;
+        const slotH = document.querySelector('.slot')?.offsetHeight || 56;
+        const totalRows = reel.children.length;
+        if(totalRows===0){ alert('목록이 비었습니다'); resolve(null); return; }
+
+        const idx = randIndex(list.length);
+        const winner = list[idx];
+
+        const loops = 2 + Math.floor(Math.random()*2);
+        const targetRow = (loops * list.length) + idx + 10;
+        const destY = - (targetRow * slotH);
+
+        const start = performance.now();
+        const duration = 2500 + Math.random()*600;
+        let lastTickRow = -1;
+        const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+
+        function frame(now){
+          const p = Math.min(1, (now - start)/duration);
+          const y = destY * easeOutCubic(p);
+          reel.style.transform = `translateY(${y}px)`;
+          const row = Math.floor((-y)/slotH);
+          if(row !== lastTickRow){ tick(); lastTickRow = row; }
+          if(p<1){ requestAnimationFrame(frame); }
+          else { ding(); confettiBurst(); resolve(winner); }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    function today(){ return new Date().toISOString().slice(0,10); }
+
+    async function drawPerson(){
+      if(spinningPerson || spinningShop) return;
+      if(people.length===0){ alert('사람 목록이 비었습니다'); return; }
+
+      let pool = [...people];
+      if(noRepeat.checked){
+        const todays = history.filter(h=>h.date===today()).map(h=>h.person);
+        pool = pool.filter(p=> !todays.includes(p));
+        if(pool.length===0) pool=[...people];
+      }
+
+      renderReel(reelPerson, pool);
+      spinningPerson = true; drawPersonBtn.disabled = true; drawShopBtn.disabled = true;
+
+      const win = await spin(reelPerson, pool);
+      spinningPerson = false; drawPersonBtn.disabled = false; drawShopBtn.disabled = false;
+      if(!win) return;
+
+      // ✅ 단일 진실: 상태 + 결과 UI + 룰렛 표시까지 모두 winner로 세팅
+      round.person = win;
+      personResult.textContent = '👤 ' + win;
+      setWinnerVisual(reelPerson, win);
+
+      if(autoShop.checked) setTimeout(drawShop, 400);
+    }
+
+    async function drawShop(){
+      if(spinningShop || spinningPerson) return;
+      if(shops.length===0){ alert('커피숍 목록이 비었습니다'); return; }
+
+      renderReel(reelShop, shops);
+      spinningShop = true; drawShopBtn.disabled = true; drawPersonBtn.disabled = true;
+
+      const win = await spin(reelShop, shops);
+      spinningShop = false; drawShopBtn.disabled = false; drawPersonBtn.disabled = false;
+      if(!win) return;
+
+      round.shop = win;
+      shopResult.textContent = (win==='나가기'?'🚶 ':'☕ ') + win;
+      setWinnerVisual(reelShop, win);
+    }
+
+    function resetRound(){
+      round = { person:null, shop:null };
+      personResult.textContent='—'; shopResult.textContent='—';
+      renderReel(reelPerson, people); renderReel(reelShop, shops);
+    }
+
+    function saveRound(){
+      if(!round.person || !round.shop){ alert('사람과 커피숍을 모두 뽑아주세요'); return; }
+      history.unshift({date: today(), person: round.person, shop: round.shop});
+      renderHistory(); resetRound();
+    }
+
+    function renderHistory(){
+      historyEl.innerHTML='';
+      history.forEach(h=>{
+        const el=document.createElement('div'); el.className='item';
+        el.innerHTML=`<span>${h.date}</span><span>${h.person}</span><span>${h.shop}</span>`;
+        historyEl.appendChild(el);
+      });
+    }
+
+    function toCSV(){
+      const header='date,person,shop\\n';
+      const rows = history.map(h=>`${h.date},${h.person},${h.shop}`).join('\\n');
+      return header + rows;
+    }
+
+    exportCSV.onclick=()=>{
+      const blob = new Blob([toCSV()],{type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='coffee-history.csv'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    clearHistory.onclick=()=>{ if(confirm('히스토리를 모두 지울까요?')){ history=[]; renderHistory(); } };
+
+    // Add/remove
+    addPerson.onclick=()=>{ const v=personInput.value.trim(); if(!v) return; people.push(v); personInput.value=''; renderPills(); renderReel(reelPerson, people); };
+    addShop.onclick=()=>{ const v=shopInput.value.trim(); if(!v) return; shops.push(v); shopInput.value=''; renderPills(); renderReel(reelShop, shops); };
+    clearPeople.onclick=()=>{ if(confirm('사람 목록 전체 삭제?')){ people=[]; renderPills(); renderReel(reelPerson, people); } };
+    clearShops.onclick=()=>{ if(confirm('커피숍 목록 전체 삭제?')){ shops=[]; renderPills(); renderReel(reelShop, shops); } };
+
+    drawPersonBtn.onclick=drawPerson; drawShopBtn.onclick=drawShop;
+    resetRoundBtn.onclick=resetRound; saveRoundBtn.onclick=saveRound;
+
+    // Init
+    renderPills(); renderReel(reelPerson, people); renderReel(reelShop, shops);
+  </script>
+</body>
+</html>
